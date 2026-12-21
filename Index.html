@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Zarralardan atirgul</title>
+<meta name="claude:search" content="Qorongʻu ekranda mayda zarralardan oʻsib, gʻunchasi asta ochiladigan animatsion atirgul. Gulni barmoq bilan aylantirish mumkin, poyasida tikanlar va zarrali ildizlar bor, ochilgach gulbarglardan qizil zarralar tomadi, orqada uchqunlar uchadi. Particle rose bloom animation.">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap');
+:root{color-scheme:dark}
+html,body{margin:0;height:100%;overflow:hidden;background:#050307}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="For Dinara — zarralardan ochilayotgan atirgul"></canvas>
+<script>
+const cv=document.getElementById('c'),g=cv.getContext('2d');
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let W,H,D;
+function size(){D=Math.min(devicePixelRatio||1,1.5);W=cv.width=innerWidth*D;H=cv.height=innerHeight*D}
+addEventListener('resize',size);size();
+const R=Math.random,cl=x=>x<0?0:x>1?1:x,sm=x=>{x=cl(x);return x*x*(3-2*x)},mix=(a,b,t)=>a+(b-a)*t;
+
+// ranglar: 0 gulbarg, 1 barg/poya, 2 chang
+const pal=[[[60,0,20],[190,12,55],[255,150,170]],[[6,30,18],[30,105,60],[140,200,130]],[[120,60,10],[230,160,50],[255,230,160]],[[70,15,25],[190,80,60],[255,215,150]]]
+.map(s=>Array.from({length:32},(_,i)=>{const t=i/31*2,a=s[t<1?0:1],b=s[t<1?1:2],f=t<1?t:t-1;return a.map((v,j)=>mix(v,b[j],f)/255)}));
+
+const P=[];
+function add(type,o){const a=R()*6.283,d=2+R()*3;
+  P.push(Object.assign({type,sx:Math.cos(a)*d,sy:-2.8+R()*4.5,sz:Math.sin(a)*d,d:R(),tw:R()*6.283},o))}
+const small=Math.min(innerWidth,innerHeight)<600;
+const N=54,per=small?310:480;
+for(let n=0;n<28;n++){const a=n*6.283/28+R()*.2,len=1.3+R()*1.5,ph=R()*6.283;
+  for(let j=0;j<170;j++){const u=j/170,br=j%3==0&&u>.35?(u-.35)*(n%2?.9:-.9):0;add(3,{part:'root',a:a+br,len,ph,u})}}
+for(let n=0;n<10;n++)for(let j=0;j<90;j++)add(1,{part:'thorn',n,u:R()*R(),a:R()*6.283});
+for(let i=0;i<N;i++){const k=i/(N-1);
+  for(let j=0;j<per;j++){let u=Math.sqrt(R()),v=R()*2-1;
+    if(j<per*.14)u=1-R()*.025;          // gulbarg cheti
+    add(0,{i,k,u,v})}}
+for(let j=0;j<2200;j++)add(1,{part:'stem',u:R(),a:R()*6.283});
+for(let l=0;l<9;l++)for(let j=0;j<850;j++){const u=R();let v=R()*2-1;if(j%9==0)v=0;else if(j%5==0)v=Math.sign(v);add(1,{part:'leaf',l,u,v})}
+for(let s=0;s<5;s++)for(let j=0;j<220;j++)add(1,{part:'sepal',s,u:R(),v:R()*2-1});
+for(let j=0;j<260;j++)add(2,{part:'core',u:Math.sqrt(R()),a:R()*6.283});
+const dust=Array.from({length:small?150:240},()=>[R(),R(),R()*6.283,.4+R()*1.6]);
+
+const stemX=y=>.22*Math.sin(y*1.5)*(-y/2.6);
+let X,Y,Z,L;
+function target(p,T){
+  const bloom=cl((T-9)/15),grow=sm(T/7);
+  if(p.type==0){
+    const {k,u,v}=p,o=sm((bloom-(1-k)*.4)/.6);
+    const len=(.5+.62*k)*(1-.16*v*v*v*v);
+    const a0=mix(1.25,mix(.4,1.5,k),o),a1=mix(-.45-.1*(1-k),mix(-.35,1.05,k*k),o);
+    const at=a0+(a1-a0)*u,da=a1-a0||.001;
+    const roll=o*k*u*u*u*u;
+    let r=len*(Math.cos(a0)-Math.cos(at))/da+roll*.2;
+    let y=len*(Math.sin(at)-Math.sin(a0))/da-roll*.14;
+    y+=o*.035*Math.sin(v*5+p.i)*u*u;
+    r=r*(.75+.3*k)+.025;
+    const spread=mix(1.35,.92,o)*Math.sin(3.1416*(.16+.62*u));
+    const th=p.i*2.39996+v*spread+(1-o)*u*.7;
+    r*=1+.07*v*v*o;
+    X=r*Math.cos(th);Z=r*Math.sin(th);Y=y+v*v*.07*u;
+    L=.2+.42*u+(u>.97?.3:0)+Math.abs(v)**6*.15+.12*Math.cos(th-1)-.1*(1-k);
+  }else if(p.part=='stem'){
+    const y=-2.6+2.6*p.u*grow,w=.035;
+    X=stemX(y)+w*Math.cos(p.a);Z=w*Math.sin(p.a);Y=y;L=.35+.25*Math.cos(p.a-1);
+  }else if(p.part=='root'){
+    const u=p.u,q=sm(T/6),r=u*p.len*q,th=p.a+.35*Math.sin(u*7+p.ph)*u;
+    X=stemX(-2.6)+r*Math.cos(th);Z=r*Math.sin(th);Y=-2.6-(.48*Math.pow(u,.65)+.07*Math.sin(u*11+p.ph)*u)*q;L=.8-.45*u;
+  }else if(p.part=='thorn'){
+    const ty=-2.45+p.n*.23,q=cl((-2.6+2.6*grow-ty)*3),th=p.n*2.4,u=p.u,w=.04*(1-u),r=(.03+u*.14)*q;
+    X=stemX(ty)+r*Math.cos(th)-w*Math.sin(p.a)*Math.sin(th)*q;Z=r*Math.sin(th)+w*Math.sin(p.a)*Math.cos(th)*q;
+    Y=ty+(w*Math.cos(p.a)*1.4-.07*u*u)*q;L=.45+.5*u;
+  }else if(p.part=='leaf'){
+    const by=-2.35+p.l*.2,az=p.l*2.4,q=sm((T-3-p.l*.6)/5),u=p.u,v=p.v,len=1-p.l*.045;
+    const w=.27*Math.sin(3.1416*Math.pow(u,.75))*(1-.06*((u*14)%1));
+    const d=u*.95*len*q,side=v*w*len*q,ca=Math.cos(az),sa=Math.sin(az);
+    X=stemX(by)+d*ca-side*sa;Z=d*sa+side*ca;Y=by+(.55*u-.35*u*u+Math.abs(v)*w*.25)*len*q;
+    L=v==0?.75:.25+.3*u+(Math.abs(v)==1?.2:0);
+  }else if(p.part=='sepal'){
+    const o=sm(bloom*2.2),u=p.u,th=p.s*1.2566+p.v*.3*(1-u),a=mix(.45,2.2,o);
+    const r=.06+u*.7*Math.sin(a)+(1-o)*.35*Math.sin(u*3.14);
+    X=r*Math.cos(th)*grow;Z=r*Math.sin(th)*grow;Y=(u*.7*Math.cos(a))*grow-.03;L=.3+.4*u;
+  }else{
+    const r=p.u*.14;X=r*Math.cos(p.a);Z=r*Math.sin(p.a);Y=.22+.08*(1-p.u)+.02*Math.sin(p.tw*7);L=.5+.4*p.u;
+  }
+}
+
+const drops=Array.from({length:14},(_,n)=>({type:0,i:N-1-n*2,k:(N-1-n*2)/(N-1),u:1,v:R()*1.4-.7,ph:R(),per:3+R()*2.5}));
+const t0=performance.now();let rot=0,drag=null;
+cv.onpointerdown=e=>{drag=e.clientX;cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(drag!==null){const d=e.clientX-drag;rot+=d*.008;drag=e.clientX}};
+cv.onpointerup=cv.onpointercancel=()=>drag=null;
+
+// zarralarni videokarta chizadi (bitta chaqiruvda)
+const glc=document.createElement('canvas'),gx=glc.getContext('webgl',{antialias:false});
+const prog=gx.createProgram();
+for(const [t,src] of [[gx.VERTEX_SHADER,'attribute vec3 p;attribute float s;attribute vec3 k;uniform vec2 r;varying vec3 v;void main(){v=k;gl_PointSize=s;gl_Position=vec4(p.x/r.x*2.-1.,1.-p.y/r.y*2.,-p.z/8.,1.);}'],[gx.FRAGMENT_SHADER,'precision mediump float;varying vec3 v;void main(){gl_FragColor=vec4(v,1.);}']]){
+  const sh=gx.createShader(t);gx.shaderSource(sh,src);gx.compileShader(sh);gx.attachShader(prog,sh)}
+gx.linkProgram(prog);gx.useProgram(prog);gx.enable(gx.DEPTH_TEST);
+const V=new Float32Array(P.length*7),res=gx.getUniformLocation(prog,'r');
+gx.bindBuffer(gx.ARRAY_BUFFER,gx.createBuffer());gx.bufferData(gx.ARRAY_BUFFER,V.byteLength,gx.DYNAMIC_DRAW);
+[['p',3,0],['s',1,12],['k',3,16]].forEach(([name,n,off])=>{const l=gx.getAttribLocation(prog,name);gx.enableVertexAttribArray(l);gx.vertexAttribPointer(l,n,gx.FLOAT,false,28,off)});
+// «For Dinara» yozuvi zarralardan, qoʻlda yozilgandek paydo boʻladi
+let ink=[],ix0=0,ix1=1;
+function makeText(){
+  const o=document.createElement('canvas'),q=o.getContext('2d',{willReadFrequently:true});
+  const fs=Math.min(W*.2,H*.11),font=s=>`${s}px "Great Vibes",cursive`;
+  o.width=W;o.height=Math.ceil(fs*1.7);q.font=font(fs);q.textAlign='center';q.textBaseline='middle';q.fillStyle='#fff';
+  q.fillText('For Dinara',W/2,o.height/2,W*.9);
+  const a=q.getImageData(0,0,o.width,o.height).data,st=Math.max(2,Math.round(fs/55)),top=H*.015+16*D;
+  ink=[];ix0=1e9;ix1=0;
+  for(let y=0;y<o.height;y+=st)for(let x=0;x<o.width;x+=st)if(a[(y*o.width+x)*4+3]>110){
+    const k=x+(y-o.height/2)*.35;ink.push([x,y+top,k,R()*6.283,st]);ix0=Math.min(ix0,k);ix1=Math.max(ix1,k)}
+  ink.sort((a,b)=>a[2]-b[2]);
+}
+document.fonts.load('64px "Great Vibes"').then(makeText,makeText);
+addEventListener('resize',makeText);
+
+function frame(now){
+  const T=still?40:(now-t0)/1000,time=still?0:now/1000;
+  g.fillStyle='#050307';g.fillRect(0,0,W,H);
+  const gl=g.createRadialGradient(W/2,H*.36,0,W/2,H*.36,Math.min(W,H)*.6);
+  gl.addColorStop(0,`rgba(120,10,50,${.22*sm((T-8)/14)})`);gl.addColorStop(1,'rgba(0,0,0,0)');
+  g.fillStyle=gl;g.fillRect(0,0,W,H);
+  for(const d of dust){
+    const y=((d[1]-time*.035*d[3])%1+1)%1,x=d[0]*W+Math.sin(time*.8*d[3]+d[2])*18*D,w=D*(.6+d[3]*.7);
+    g.globalAlpha=(.25+.6*Math.abs(Math.sin(time*2*d[3]+d[2])))*y;
+    g.fillStyle=d[3]>1.3?'#ffc978':'#ff6f8f';
+    g.fillRect(x,y*H,w,w);g.globalAlpha*=.35;g.fillRect(x,y*H+w,w*.7,w*3*d[3]);
+  }
+  g.globalAlpha=1;
+  const S=Math.min(W/2.7,H/4.5),spin=rot+time*.12;
+  const tilt=mix(.18,.68,sm((T-10)/13)),c=Math.cos(spin),s=Math.sin(spin),ct=Math.cos(tilt),st=Math.sin(tilt);
+  const cx=W/2,cy=H*.39,dot=Math.max(1.3*D,S*.008);
+  let m=0;
+  for(const p of P){
+    const delay=(p.type==1&&p.part!='sepal')||p.type==3?p.u*4:3.5+p.d*3+(p.k||0)*1.5;
+    const e=sm((T-delay-p.d)/3.5);
+    if(e<=0)continue;
+    if(p.c){X=p.c[0];Y=p.c[1];Z=p.c[2];L=p.c[3]}else{target(p,T);if(T>30)p.c=[X,Y,Z,L]}
+    const f=1-e,sw=f*3,fc=Math.cos(sw),fs=Math.sin(sw);
+    const x=mix(X,p.sx*fc-p.sz*fs,f)+Math.sin(time*1.3+p.tw)*.004;
+    const y=mix(Y,p.sy,f),z=mix(Z,p.sx*fs+p.sz*fc,f);
+    const rx=x*c-z*s,rz=x*s+z*c;
+    const ry=y*ct-rz*st,dz=rz*ct+y*st;
+    const q=6/(6-dz);
+    const light=cl(L+dz*.16+(p.type==3?Math.pow(Math.max(0,Math.sin(p.u*9-time*2.5+p.ph)),8)*.7:Math.sin(time*2+p.tw*9)>.97?.35:0));
+    const col=pal[p.type][light*31|0];
+    V[m++]=cx+rx*S*q;V[m++]=cy-ry*S*q;V[m++]=dz;V[m++]=dot*q*(.6+.4*e);V[m++]=col[0];V[m++]=col[1];V[m++]=col[2];
+  }
+  if(glc.width!=W||glc.height!=H){glc.width=W;glc.height=H;gx.viewport(0,0,W,H)}
+  gx.uniform2f(res,W,H);gx.clear(gx.COLOR_BUFFER_BIT|gx.DEPTH_BUFFER_BIT);
+  if(m){gx.bufferSubData(gx.ARRAY_BUFFER,0,V.subarray(0,m));gx.drawArrays(gx.POINTS,0,m/7);g.drawImage(glc,0,0)}
+  const wet=sm((T-22)/4);
+  if(wet>0)for(const p of drops){
+    target(p,T);
+    g.fillStyle='#ff2450';
+    for(let j=0;j<24;j++){
+      const f=(time/p.per+p.ph+j/24+.013*Math.sin(j*7))%1,w=Math.sin(j*12.9+p.ph*20);
+      const x=X*c-Z*s+w*(.015+.09*f),z=X*s+Z*c+Math.cos(j*5.3)*.06*f,y=Y-.02-f*f*2.6-.04*Math.sin(j*3.7);
+      const dz=z*ct+y*st*(1-f),q=6/(6-dz),d=S*.014*q*(1-.5*f)*(1+.4*w);
+      g.globalAlpha=wet*(1-f*f)*(.7+.3*Math.sin(time*6+j));
+      g.fillRect(cx+x*S*q-d/2,cy-(y*ct-z*st)*S*q-d/2,d,d);
+    }
+  }
+  g.globalAlpha=1;
+  const wp=cl((T-17)/6);
+  if(wp>0&&ink.length){
+    const front=ix0+(ix1-ix0)*wp;let tipY=0,n=0;
+    for(const [x,y,k,ph,st] of ink){
+      if(k>front)break;
+      const age=(front-k)/(W*.12),fresh=wp<1&&age<1,d=st*(1.05+.25*Math.sin(time*2+ph));
+      g.fillStyle=fresh&&age<.4?'#fff6d8':Math.sin(time*1.6+ph*7)>.96?'#ffffff':fresh?'#ffc9a0':x%(st*5)<st*2?'#ffb3c8':'#ff7fa3';
+      g.fillRect(x-d/2+Math.sin(time*1.5+ph)*D*.5,y-d/2+Math.cos(time*1.2+ph)*D*.5,d,d);
+      if(front-k<st*3){tipY+=y;n++}
+    }
+    if(wp<1&&n){
+      const px=front,py=tipY/n,gr=g.createRadialGradient(px,py,0,px,py,18*D);
+      gr.addColorStop(0,'rgba(255,245,215,.95)');gr.addColorStop(1,'rgba(255,90,140,0)');
+      g.fillStyle=gr;g.fillRect(px-18*D,py-18*D,36*D,36*D);
+      g.fillStyle='#ffd9a8';
+      for(let j=0;j<14;j++){const f=(time*1.8+j/14)%1;g.fillRect(px-f*30*D+Math.sin(j*9)*9*D*f,py+Math.cos(j*5)*20*D*f+f*f*22*D,2*D*(1-f),2*D*(1-f))}
+    }
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
